@@ -18,6 +18,7 @@ Each entry below is an instruction file with a one-line description. Optional su
 - [`./instructions/calculate-reporting-period-and-issue-scope.agent.md`](./calculate-reporting-period-and-issue-scope.agent.md) — Calculate a timezone-aware reporting period and derive the scoped Jira issue sets for a weekly report.
   + Keywords: reporting period, issue scope, Jira issue selection, completed this week, in progress, due soon, upcoming sprint
   + Target: `backlog.md`, `**/*.py`, `**/*jira*.md`
+  + Status: battle-tested
 
 - [`./instructions/write-meeting-notes.agent.md`](./write-meeting-notes.agent.md) — Summarize a meeting with decisions and assigned action items.
   + Keywords: meeting notes, meeting summary, minutes, action items, owners
