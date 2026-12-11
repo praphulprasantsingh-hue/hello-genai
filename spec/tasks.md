@@ -20,7 +20,7 @@
 
 ### 1.1 Workspace and Backend Tooling
 
-- [ ] T001 [P] [Plan:1.1] Create the backend workspace structure in `server/src/`, `server/tests/`, and `shared/` with package boundaries matching `spec/plan.md`.
+- [x] T001 [P] [Plan:1.1] Create the backend workspace structure in `server/src/`, `server/tests/`, and `shared/` with package boundaries matching `spec/plan.md`.
   - **Title**: Create the backend workspace structure
   - **Description**: Create the backend workspace structure in `server/src/`, `server/tests/`, and `shared/` with package boundaries matching `spec/plan.md`.
   - **Acceptance**: The directories exist, each package has a clear boundary, and no application implementation is added.

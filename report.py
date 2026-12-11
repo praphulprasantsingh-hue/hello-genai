@@ -1,5 +1,6 @@
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from urllib.parse import quote
 
 from models import Issue, ReportData
 
@@ -8,13 +9,42 @@ def escape_markdown(value: object) -> str:
     text = "" if value is None else str(value)
     if not text:
         return "Not set"
-    return text.replace("|", "\\|").replace("\n", " ").replace("\r", " ")
+    return (
+        text.replace("\\", "\\\\")
+        .replace("|", "\\|")
+        .replace("\n", " ")
+        .replace("\r", " ")
+        .replace("`", "\\`")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
+    )
 
 
 def issue_link(issue: Issue, jira_base_url: str) -> str:
     if issue.key == "Not set":
         return "Not set"
-    return f"[{escape_markdown(issue.key)}]({jira_base_url.rstrip('/')}/browse/{issue.key})"
+    return f"[{escape_markdown(issue.key)}]({jira_base_url.rstrip('/')}/browse/{quote(issue.key, safe='')})"
+
+
+def parse_date(value: str) -> date | None:
+    if not value or value == "Not set":
+        return None
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+
+
+def resolved_in_period(issue: Issue, data: ReportData) -> bool:
+    if issue.resolved == "Not set":
+        return False
+    try:
+        resolved_at = datetime.fromisoformat(issue.resolved.replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return False
+    if resolved_at.tzinfo is None:
+        return False
+    return data.period_start <= resolved_at.astimezone(data.period_start.tzinfo) < data.period_end
 
 
 def deduplicate(issues: list[Issue]) -> list[Issue]:
@@ -43,17 +73,50 @@ def format_age(issue: Issue, as_of: datetime) -> str:
 
 def render_report(data: ReportData, jira_base_url: str) -> str:
     issues = deduplicate(data.issues)
-    completed = [issue for issue in issues if issue.status_category.lower() == "done" and issue.resolved != "Not set"]
+    completed = [
+        issue for issue in issues
+        if issue.status_category.lower() == "done" and resolved_in_period(issue, data)
+    ]
     in_progress = [issue for issue in issues if is_in_progress(issue)]
     blocked = [issue for issue in issues if issue.blocked is True]
+    report_day = data.generated_at.date()
+    planned_end = report_day + timedelta(days=7)
+    planned = [
+        issue for issue in issues
+        if issue.status_category.lower() != "done"
+        and (
+            (due_date := parse_date(issue.due_date)) is not None
+            and report_day <= due_date < planned_end
+        )
+    ]
+    risk_issues = [
+        issue for issue in issues
+        if issue.issue_type.lower() == "impediment"
+        or any(label.lower() in {"risk", "at-risk", "at_risk"} for label in issue.labels)
+    ]
+    milestones = [
+        issue for issue in issues
+        if issue.issue_type.lower() == "epic" or issue.milestone_name != "Not set"
+    ]
 
     period_start = data.period_start.strftime("%Y-%m-%d")
     period_end = data.period_end.strftime("%Y-%m-%d")
     generated = data.generated_at.strftime("%Y-%m-%d %H:%M")
 
-    rag = "Not enough data" if data.data_status != "Complete" else "Green"
-    if blocked:
-        rag = "Amber"
+    risk_data_available = data.data_status == "Complete" and all(
+        issue.status_category != "Not set"
+        and issue.blocked is not None
+        and (
+            issue.status_category.lower() == "done"
+            or (issue.due_date != "Not set" and issue.created != "Not set")
+        )
+        for issue in issues
+    )
+    # The CLI report has no configured priority/aging thresholds, so it cannot
+    # safely assign a RAG label when a blocker requires threshold evaluation.
+    rag = "Not enough data"
+    if risk_data_available and not blocked:
+        rag = "Green"
 
     lines = [
         "# Weekly Status Report",
@@ -131,13 +194,36 @@ def render_report(data: ReportData, jira_base_url: str) -> str:
         "",
         "| Issue | Summary | Assignee | Sprint | Due date | SAP workstream / phase |",
         "|---|---|---|---|---|---|",
-        "| _No confirmed planned work is available._ |  |  |  |  |  |",
+    ])
+    if planned:
+        for issue in sorted(planned, key=lambda item: (item.due_date, item.key)):
+            lines.append(
+                f"| {issue_link(issue, jira_base_url)} | {escape_markdown(issue.summary)} | "
+                f"{escape_markdown(issue.assignee)} | {escape_markdown(issue.sprint)} | "
+                f"{escape_markdown(issue.due_date)} | {escape_markdown(issue.sap_workstream)} / "
+                f"{escape_markdown(issue.sap_phase)} |"
+            )
+    else:
+        lines.append("| _No confirmed planned work is available._ |  |  |  |  |  |")
+
+    lines.extend([
         "",
         "## Risks and Issues",
         "",
         "| Issue | Risk / issue | Priority | Owner | Due date | Age | Impact / mitigation |",
         "|---|---|---|---|---|---:|---|",
-        "| _No qualifying risks or issues were returned._ |  |  |  |  |  |  |",
+    ])
+    if risk_issues:
+        for issue in sorted(risk_issues, key=lambda item: (item.priority, item.key)):
+            lines.append(
+                f"| {issue_link(issue, jira_base_url)} | {escape_markdown(issue.summary)} | "
+                f"{escape_markdown(issue.priority)} | {escape_markdown(issue.assignee)} | "
+                f"{escape_markdown(issue.due_date)} | {escape_markdown(format_age(issue, data.generated_at))} | Not set |"
+            )
+    else:
+        lines.append("| _No qualifying risks or issues were returned._ |  |  |  |  |  |  |")
+
+    lines.extend([
         "",
         "## Blockers and Dependencies",
         "",
@@ -160,7 +246,20 @@ def render_report(data: ReportData, jira_base_url: str) -> str:
         "",
         "| Milestone | Target date | Status / progress | RAG | Jira link | Notes |",
         "|---|---|---|---|---|---|",
-        "| Not set | Not set | Not set | Not set | Not set | Milestone sources are not configured. |",
+    ])
+    if milestones:
+        for issue in sorted(milestones, key=lambda item: (item.milestone_target_date, item.key)):
+            milestone_name = issue.milestone_name if issue.milestone_name != "Not set" else issue.summary
+            progress = f"{issue.milestone_progress:g}%" if issue.milestone_progress is not None else "Not set"
+            status = issue.milestone_status if issue.milestone_status != "Not set" else issue.status
+            lines.append(
+                f"| {escape_markdown(milestone_name)} | {escape_markdown(issue.milestone_target_date)} | "
+                f"{escape_markdown(status)} / {progress} | Not set | {issue_link(issue, jira_base_url)} | Not set |"
+            )
+    else:
+        lines.append("| Not set | Not set | Not set | Not set | Not set | No Jira epics or mapped milestones returned. |")
+
+    lines.extend([
         "",
         "## Team Workload",
         "",
