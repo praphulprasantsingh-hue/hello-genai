@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -37,6 +38,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
         default=["--allow-all", "-s"],
         help="Arguments appended after the prompt argument.",
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="List matched target files without invoking the AI CLI.",
+    )
     return parser
 
 
@@ -48,13 +54,21 @@ def find_targets(root: Path, pattern: str) -> list[Path]:
     )
 
 
+def resolve_ai_command(command: str) -> str:
+    if sys.platform == "win32" and command == "copilot":
+        executable = shutil.which("copilot.exe")
+        if executable:
+            return executable
+    return command
+
+
 def build_prompt(
     instruction_path: Path,
     instruction: str,
     target_path: Path,
     target: str,
 ) -> str:
-    return (
+    prompt = (
         "Apply the validation rules below to the target file.\n"
         "Report every issue and return 'No issues found' when none are found.\n\n"
         f"Instruction file: {instruction_path}\n"
@@ -66,6 +80,7 @@ def build_prompt(
         f"{target.rstrip()}\n"
         "```\n"
     )
+    return prompt.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\\n")
 
 
 def output_path_for(output_dir: Path, root: Path, target: Path) -> Path:
@@ -89,7 +104,7 @@ def validate_file(
         target,
         target.read_text(encoding="utf-8"),
     )
-    command = [ai_command, "-p", prompt, *ai_arguments]
+    command = [resolve_ai_command(ai_command), "-p", prompt, *ai_arguments]
     result = subprocess.run(
         command,
         cwd=root,
@@ -113,7 +128,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     instruction_path = args.instruction
     if not instruction_path.is_absolute():
         instruction_path = root / instruction_path
-    instruction = instruction_path.read_text(encoding="utf-8")
     targets = find_targets(root, args.target_pattern)
 
     if not targets:
@@ -124,6 +138,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     for target in targets:
         print(f"- {target.relative_to(root).as_posix()}")
 
+    if args.dry_run:
+        print("Dry run: no AI CLI calls made.")
+        return 0
+
+    instruction = instruction_path.read_text(encoding="utf-8")
     failed = False
     for target in targets:
         succeeded, output_path = validate_file(

@@ -267,20 +267,25 @@ The report shall support English output. Local-language output remains an open r
 
 ### Proposed Runtime
 
-- Python 3.12+
-- Standard library plus focused Jira HTTP and Markdown libraries
-- Jira REST API
+- Node.js 26.15.0 LTS
+- TypeScript 5
+- React 18.3 with Vite 5
+- Express 4
+- PostgreSQL 15
+- Jira REST API v3
+- Docker and Docker Compose
 - Local scheduler or operating-system task scheduler
 
 ### Suggested Modules
 
-- `config.py` - configuration loading and validation
-- `jira_client.py` - authenticated Jira API access and JQL
-- `models.py` - normalized issue, sprint, epic, and milestone types
-- `metrics.py` - KPI, RAG, carry-over, aging, and velocity calculations
-- `report.py` - Markdown rendering
-- `cli.py` - manual execution and argument handling
-- `main.py` - workflow orchestration
+- `server/src/config/` - configuration loading and validation
+- `server/src/jira/` - authenticated Jira API access and JQL
+- `server/src/models/` - normalized issue, sprint, epic, and milestone types
+- `server/src/services/` - KPI, RAG, carry-over, aging, and velocity calculations
+- `server/src/renderers/` - Markdown rendering
+- `server/src/routes/` - HTTP API endpoints
+- `server/src/scheduler/` - local scheduled report execution
+- `client/src/` - React report configuration, preview, and review UI
 
 ### Suggested Configuration
 

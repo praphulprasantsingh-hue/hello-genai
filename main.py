@@ -45,8 +45,8 @@ def main() -> int:
         return 2
 
     now = datetime.now(time_zone)
-    period_end = now
-    period_start = now - timedelta(days=7)
+    period_end = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    period_start = period_end - timedelta(days=7)
 
     project_keys = [key.strip() for key in args.project.split(",") if key.strip()]
     project_filter = " OR ".join(f"project = {key}" for key in project_keys)
