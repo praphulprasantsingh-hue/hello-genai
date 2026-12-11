@@ -57,3 +57,9 @@ Run one fresh AI CLI process for every matching walkthrough and save each result
 ```
 
 The default command is `copilot`; use `--ai-command` and `--ai-arguments` to select another CLI. Results are written under `work/validation-results/` with a path matching each target file.
+
+Preview matched targets without invoking the AI CLI:
+
+```powershell
+.\.venv\Scripts\python.exe tools\validate_with_ai.py --dry-run
+```

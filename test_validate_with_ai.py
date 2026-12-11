@@ -1,11 +1,13 @@
 import tempfile
 import unittest
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
 from tools.validate_with_ai import (
     build_prompt,
     find_targets,
+    main,
     resolve_ai_command,
     validate_file,
 )
@@ -49,6 +51,35 @@ class ValidateWithAiTests(unittest.TestCase):
                     "modules/module-02/walkthrough.md",
                 ],
             )
+
+    def test_dry_run_lists_targets_without_invoking_ai(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "modules" / "module-01" / "walkthrough.md"
+            target.parent.mkdir(parents=True)
+            target.write_text("# Module 01\n", encoding="utf-8")
+            output = StringIO()
+
+            with (
+                patch("tools.validate_with_ai.Path.cwd", return_value=root),
+                patch("tools.validate_with_ai.validate_file") as validate,
+                patch("sys.stdout", output),
+            ):
+                result = main(
+                    [
+                        "--target-pattern",
+                        "modules/**/walkthrough.md",
+                        "--dry-run",
+                    ]
+                )
+
+            self.assertEqual(result, 0)
+            validate.assert_not_called()
+            self.assertIn(
+                "modules/module-01/walkthrough.md",
+                output.getvalue(),
+            )
+            self.assertIn("Dry run: no AI CLI calls made.", output.getvalue())
 
     def test_each_file_uses_one_fresh_process_and_saves_output(self):
         with tempfile.TemporaryDirectory() as directory:

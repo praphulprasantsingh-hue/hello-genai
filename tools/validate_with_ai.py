@@ -38,6 +38,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
         default=["--allow-all", "-s"],
         help="Arguments appended after the prompt argument.",
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="List matched target files without invoking the AI CLI.",
+    )
     return parser
 
 
@@ -123,7 +128,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     instruction_path = args.instruction
     if not instruction_path.is_absolute():
         instruction_path = root / instruction_path
-    instruction = instruction_path.read_text(encoding="utf-8")
     targets = find_targets(root, args.target_pattern)
 
     if not targets:
@@ -134,6 +138,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     for target in targets:
         print(f"- {target.relative_to(root).as_posix()}")
 
+    if args.dry_run:
+        print("Dry run: no AI CLI calls made.")
+        return 0
+
+    instruction = instruction_path.read_text(encoding="utf-8")
     failed = False
     for target in targets:
         succeeded, output_path = validate_file(
