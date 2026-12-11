@@ -1,0 +1,42 @@
+{
+  "name": "@weekly-jira-report/client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "predev": "npm run build --prefix ../shared",
+    "build": "tsc -b && vite build",
+    "prebuild": "npm run build --prefix ../shared",
+    "typecheck": "npm run build --prefix ../shared && tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --config vitest.config.ts",
+    "pretest": "npm run build --prefix ../shared",
+    "lint": "eslint src tests --ext .ts,.tsx",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.{ts,tsx}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.{ts,tsx}\""
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.0.0",
+    "@weekly-jira-report/shared": "file:../shared",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "^6.30.0"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^10.16.0",
+    "jsdom": "^25.0.1",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  }
+}

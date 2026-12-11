@@ -1,0 +1,11 @@
+import { Router } from "express";
+import { z } from "zod";
+import { validateBody } from "../middleware/validation";
+import { sendSuccess } from "../utils/api-response";
+import { ScheduleService } from "../scheduler/schedule-service";
+const scheduleRouter = Router();
+const service = new ScheduleService();
+const scheduleSchema = z.object({ enabled: z.boolean(), dayOfWeek: z.number().int().min(0).max(6), localTime: z.string(), timeZone: z.string() });
+scheduleRouter.get("/schedule", async (_request, response, next) => { try { return sendSuccess(response, await service.get()); } catch (error) { return next(error); } });
+scheduleRouter.put("/schedule", validateBody(scheduleSchema), async (_request, response, next) => { try { return sendSuccess(response, await service.update(response.locals.validatedBody as z.infer<typeof scheduleSchema>)); } catch (error) { return next(error); } });
+export { scheduleRouter };
