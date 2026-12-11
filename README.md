@@ -47,3 +47,13 @@ The command uses `JIRA_EMAIL` and `JIRA_API_TOKEN` from the environment. Story p
 ```powershell
 .\.venv\Scripts\python.exe -m unittest -v
 ```
+
+## Validate Walkthroughs with AI
+
+Run one fresh AI CLI process for every matching walkthrough and save each result:
+
+```powershell
+.\.venv\Scripts\python.exe tools\validate_with_ai.py
+```
+
+The default command is `copilot`; use `--ai-command` and `--ai-arguments` to select another CLI. Results are written under `work/validation-results/` with a path matching each target file.
