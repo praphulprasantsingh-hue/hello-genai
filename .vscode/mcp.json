@@ -1,13 +1,25 @@
 {
   "servers": {
     "echo-windows": {
-      "command": "powershell",
+      "command": "c:\\Users\\PraphulPrasantSingh\\.vscode\\extensions\\harieprasad.abap-mcp-2.0.0\\bin\\abap-mcp-windows.exe",
       "args": [
         "-ExecutionPolicy",
         "Bypass",
         "-File",
         "${workspaceFolder}/.vscode/mcp-echo.ps1"
       ]
+    },
+    "filesystem": {
+      "command": "c:\\Users\\PraphulPrasantSingh\\.vscode\\extensions\\harieprasad.abap-mcp-2.0.0\\bin\\abap-mcp-windows.exe",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "${workspaceFolder}"
+      ]
+    },
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/"
     }
   }
 }

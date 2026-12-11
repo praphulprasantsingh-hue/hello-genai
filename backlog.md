@@ -16,11 +16,11 @@ No current MCP server fully covers a backlog task. GitKraken is suitable only fo
 - [x] Create the project repository and confirm the root working directory. — [custom skill]
 - [x] Configure `.gitignore` for `.venv`, Python bytecode, caches, and local generated reports. — [custom skill]
 - [x] Configure a project-local Python environment using Python 3.12 or later. — [custom skill]
-- [ ] Create a dependency manifest for runtime and test dependencies. — [custom skill]
-- [ ] Add a standard CLI entry point and package/module layout that matches the implementation architecture. — [custom skill]
-- [ ] Define a local configuration file format for non-secret Jira and report settings. — [custom skill]
-- [ ] Add environment-variable loading for secrets and secret-free configuration overrides. — [custom skill]
-- [ ] Document setup commands and supported Python versions in `README.md`. — [custom skill]
+- [ ] Create a dependency manifest for runtime and test dependencies. — [custom skill] — GitHub #7
+- [ ] Add a standard CLI entry point and package/module layout that matches the implementation architecture. — [custom skill] — GitHub #10
+- [ ] Define a local configuration file format for non-secret Jira and report settings. — [custom skill] — GitHub #9
+- [ ] Add environment-variable loading for secrets and secret-free configuration overrides. — [custom skill] — GitHub #14
+- [ ] Document setup commands and supported Python versions in `README.md`. — [custom skill] — GitHub #15
 
 ### Jira configuration decisions
 - [ ] Configure the Jira base URL, project keys, and team scope. — [custom skill]
@@ -29,9 +29,9 @@ No current MCP server fully covers a backlog task. GitKraken is suitable only fo
 - [ ] Confirm milestone sources: Jira epics, versions/releases, or both. — [custom skill]
 - [ ] Confirm the upcoming-sprint rule for multiple boards. — [custom skill]
 - [ ] Confirm carry-over and velocity definitions. — [custom skill]
-- [ ] Configure the aging and due-date thresholds used for RAG status. — [custom skill]
-- [ ] Confirm the reporting time zone and weekly run time. — [custom skill]
-- [ ] Confirm the generated Markdown filename convention. — [custom skill]
+- [ ] Configure the aging and due-date thresholds used for RAG status. — [custom skill] — GitHub #3
+- [ ] Confirm the reporting time zone and weekly run time. — [custom skill] — GitHub #5
+- [ ] Confirm the generated Markdown filename convention. — [custom skill] — GitHub #1
 
 ## 2. Core Features
 
