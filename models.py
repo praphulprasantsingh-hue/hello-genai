@@ -22,6 +22,11 @@ class Issue:
     environment: str = "Not set"
     labels: list[str] = field(default_factory=list)
     blocked: Optional[bool] = None
+    story_points: Optional[float] = None
+    milestone_name: str = "Not set"
+    milestone_target_date: str = "Not set"
+    milestone_status: str = "Not set"
+    milestone_progress: Optional[float] = None
 
 
 @dataclass
