@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+from typing import Sequence
+
+
+def build_argument_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Validate files with a fresh AI CLI invocation per file."
+    )
+    parser.add_argument(
+        "--instruction",
+        type=Path,
+        default=Path("modules/validation-rules.md"),
+    )
+    parser.add_argument(
+        "--target-pattern",
+        default="modules/**/walkthrough.md",
+        help="Glob pattern relative to the repository root.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("work/validation-results"),
+    )
+    parser.add_argument(
+        "--ai-command",
+        default="copilot",
+        help="AI CLI executable.",
+    )
+    parser.add_argument(
+        "--ai-arguments",
+        nargs="*",
+        default=["--allow-all", "-s"],
+        help="Arguments appended after the prompt argument.",
+    )
+    return parser
+
+
+def find_targets(root: Path, pattern: str) -> list[Path]:
+    return sorted(
+        path
+        for path in root.glob(pattern)
+        if path.is_file()
+    )
+
+
+def build_prompt(
+    instruction_path: Path,
+    instruction: str,
+    target_path: Path,
+    target: str,
+) -> str:
+    return (
+        "Apply the validation rules below to the target file.\n"
+        "Report every issue and return 'No issues found' when none are found.\n\n"
+        f"Instruction file: {instruction_path}\n"
+        "```markdown\n"
+        f"{instruction.rstrip()}\n"
+        "```\n\n"
+        f"Target file: {target_path}\n"
+        "```markdown\n"
+        f"{target.rstrip()}\n"
+        "```\n"
+    )
+
+
+def output_path_for(output_dir: Path, root: Path, target: Path) -> Path:
+    relative_target = target.relative_to(root)
+    return output_dir / relative_target.parent / f"{relative_target.name}.result.md"
+
+
+def validate_file(
+    *,
+    root: Path,
+    instruction_path: Path,
+    instruction: str,
+    target: Path,
+    output_dir: Path,
+    ai_command: str,
+    ai_arguments: Sequence[str],
+) -> tuple[bool, Path]:
+    prompt = build_prompt(
+        instruction_path,
+        instruction,
+        target,
+        target.read_text(encoding="utf-8"),
+    )
+    command = [ai_command, "-p", prompt, *ai_arguments]
+    result = subprocess.run(
+        command,
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    output_path = output_path_for(output_dir, root, target)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output = result.stdout
+    if result.stderr:
+        output += f"\n\nCLI stderr:\n{result.stderr}"
+    output_path.write_text(output.rstrip() + "\n", encoding="utf-8")
+    return result.returncode == 0, output_path
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_argument_parser().parse_args(argv)
+    root = Path.cwd()
+    instruction_path = args.instruction
+    if not instruction_path.is_absolute():
+        instruction_path = root / instruction_path
+    instruction = instruction_path.read_text(encoding="utf-8")
+    targets = find_targets(root, args.target_pattern)
+
+    if not targets:
+        print(f"No target files matched: {args.target_pattern}", file=sys.stderr)
+        return 1
+
+    print(f"Found {len(targets)} target file(s):")
+    for target in targets:
+        print(f"- {target.relative_to(root).as_posix()}")
+
+    failed = False
+    for target in targets:
+        succeeded, output_path = validate_file(
+            root=root,
+            instruction_path=instruction_path,
+            instruction=instruction,
+            target=target,
+            output_dir=args.output_dir,
+            ai_command=args.ai_command,
+            ai_arguments=args.ai_arguments,
+        )
+        status = "validated" if succeeded else "failed"
+        print(f"{status}: {target.relative_to(root).as_posix()} -> {output_path}")
+        failed = failed or not succeeded
+
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
