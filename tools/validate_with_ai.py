@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -48,13 +49,21 @@ def find_targets(root: Path, pattern: str) -> list[Path]:
     )
 
 
+def resolve_ai_command(command: str) -> str:
+    if sys.platform == "win32" and command == "copilot":
+        executable = shutil.which("copilot.exe")
+        if executable:
+            return executable
+    return command
+
+
 def build_prompt(
     instruction_path: Path,
     instruction: str,
     target_path: Path,
     target: str,
 ) -> str:
-    return (
+    prompt = (
         "Apply the validation rules below to the target file.\n"
         "Report every issue and return 'No issues found' when none are found.\n\n"
         f"Instruction file: {instruction_path}\n"
@@ -66,6 +75,7 @@ def build_prompt(
         f"{target.rstrip()}\n"
         "```\n"
     )
+    return prompt.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\\n")
 
 
 def output_path_for(output_dir: Path, root: Path, target: Path) -> Path:
@@ -89,7 +99,7 @@ def validate_file(
         target,
         target.read_text(encoding="utf-8"),
     )
-    command = [ai_command, "-p", prompt, *ai_arguments]
+    command = [resolve_ai_command(ai_command), "-p", prompt, *ai_arguments]
     result = subprocess.run(
         command,
         cwd=root,

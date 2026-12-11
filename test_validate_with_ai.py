@@ -3,10 +3,31 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.validate_with_ai import find_targets, validate_file
+from tools.validate_with_ai import (
+    build_prompt,
+    find_targets,
+    resolve_ai_command,
+    validate_file,
+)
 
 
 class ValidateWithAiTests(unittest.TestCase):
+    @patch("tools.validate_with_ai.sys.platform", "win32")
+    @patch("tools.validate_with_ai.shutil.which", return_value="C:\\copilot.exe")
+    def test_resolves_copilot_executable_on_windows(self, _which):
+        self.assertEqual(resolve_ai_command("copilot"), "C:\\copilot.exe")
+
+    def test_prompt_is_single_line_for_windows_cli(self):
+        prompt = build_prompt(
+            Path("modules/validation-rules.md"),
+            "# Rules\n\n1. Check the file.",
+            Path("modules/module-01/walkthrough.md"),
+            "# Module\n\n## Summary\n\nText.",
+        )
+
+        self.assertNotIn("\n", prompt)
+        self.assertIn("\\n", prompt)
+
     def test_finds_targets_in_sorted_order(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -39,7 +60,13 @@ class ValidateWithAiTests(unittest.TestCase):
             instruction.write_text("# Rules\n", encoding="utf-8")
             output_dir = root / "results"
 
-            with patch("tools.validate_with_ai.subprocess.run") as run:
+            with (
+                patch(
+                    "tools.validate_with_ai.resolve_ai_command",
+                    return_value="copilot",
+                ),
+                patch("tools.validate_with_ai.subprocess.run") as run,
+            ):
                 run.return_value.returncode = 0
                 run.return_value.stdout = "No issues found\n"
                 run.return_value.stderr = ""
