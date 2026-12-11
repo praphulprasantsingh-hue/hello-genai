@@ -1,0 +1,36 @@
+{
+  "name": "@weekly-jira-report/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Express backend for the Jira weekly status report generator",
+  "main": "dist/index.js",
+  "scripts": {
+    "start": "node dist/index.js",
+    "migrate": "node dist/models/migrations.js",
+    "build": "tsc -b tsconfig.json",
+    "typecheck": "tsc -b tsconfig.json --pretty false",
+    "pretest": "npm run build --prefix ../shared",
+    "test": "vitest run --config vitest.config.mts",
+    "lint": "eslint src tests --ext .ts",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
+  },
+  "dependencies": {
+    "@weekly-jira-report/shared": "file:../shared",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.25",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

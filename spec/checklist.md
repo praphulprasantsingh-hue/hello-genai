@@ -1,131 +1,96 @@
 # Specification Implementation Checklist
 
-**Assessment date:** 2026-12-11 (reconciled during implementation review)
-**Scope:** Requirements REQ-001 through REQ-050  
-**Evidence:** Python CLI, Jira adapter, Markdown renderer, KPI tool, and existing unit tests; TypeScript server and React client source, package manifests, Docker configuration, and test discovery
+**Assessment date:** 2026-12-11
+**Scope:** REQ-001–REQ-053 and SC-001–SC-012 in [specification.md](specification.md)
+**Evidence:** source review, strict builds/type-checks, frontend tests, backend tests, PostgreSQL integration tests, and mocked Jira/API workflows. No live Jira credentials were configured.
 
-## Assessment Summary
+## Status key
 
-| Status | Count |
-|---|---:|
-| Implemented and verified working | 0 |
-| Implemented but not verified working | 0 |
-| Partially implemented or present but not verified | 42 |
-| Real gaps remaining | 7 |
-| Satisfied by explicit exclusion | 1 |
-| Out of scope | 3 |
+- **Implemented?** Yes means code exists for the stated behavior; Partial means a specified part remains incomplete; N/A means explicitly out of scope.
+- **Works?** Yes means an automated test or direct runtime check exercises the behavior; Partial means only a portion is exercised; Blocked means the external Jira smoke test was skipped without credentials.
 
-The earlier assessment was inaccurate: this repository has a Python CLI/reporting prototype and Python unit tests. Its TypeScript server and React client files remain empty, package manifests have no scripts, and there is no Docker Compose configuration. The Python prototype covers some report, Jira, and KPI behavior, but it does not provide the specified web application, persistence, review workflow, export lifecycle, or scheduler. Items labeled `Partial` have implementation evidence but do not satisfy complete acceptance criteria. The renderer improvements from this review have not been executed or verified.
+## Requirements
 
-## Status Definitions
-
-- **Implemented:** The complete specified behavior exists in source code.
-- **Partial:** Some behavior exists, but acceptance criteria remain unmet or unverified.
-- **Gap:** In-scope behavior is absent and remains implementation work.
-- **N/A:** The requirement is explicitly out of scope or excluded.
-
-In the requirement table, `No` means a confirmed in-scope gap. The `Works?` column remains `No` for `Partial` rows because those implementations have not been verified against the complete acceptance criteria.
-
-## Functional Requirements
-
-| Requirement | Classification | Verified? | Evidence / Notes |
+| Requirement | Implemented? | Works? | Evidence and remaining gap |
 |---|---|---|---|
-| REQ-001 Authenticate to Jira with an environment-provided API token or PAT | Partial | No | Python CLI passes environment credentials to `JiraClient`; there is no specified server startup validation or full config flow. |
-| REQ-002 Retrieve configured Jira projects, boards, sprints, issues, epics, versions, and custom fields | Partial | No | Python `JiraClient` retrieves paginated issues and configured custom fields; boards, sprints, versions, and dedicated epic retrieval are absent. |
-| REQ-003 Validate Jira URL, project scope, issue types, period, team rules, field mappings, and output settings | Partial | No | CLI checks required values and time zone; comprehensive validation and custom-field validation are absent. |
-| REQ-004 Return clear, non-sensitive Jira and validation errors | Partial | No | Python Jira adapter maps common HTTP/network failures to non-sensitive messages; application error envelopes and validation errors are absent. |
-| REQ-005 Use the previous seven calendar days with a timezone-aware half-open interval | Partial | No | CLI now uses local midnight boundaries for the previous seven calendar days and filters completed issues into the half-open interval; no broader API configuration flow exists. |
-| REQ-006 Include configured Epic, Story, Task, Bug, and Impediment types | Partial | No | Default CLI JQL includes these types; the configured issue-type list and validated scope are absent. |
-| REQ-007 Classify issues using Jira status categories | Partial | No | Python mapper stores Jira status-category names and renderer uses them; full state-boundary behavior is unverified. |
-| REQ-008 Retrieve completed issues and render Completed This Week | Partial | No | Python renderer lists Done issues with resolution dates; it does not restrict them to the configured reporting interval. |
-| REQ-009 Retrieve active issues and render Work in Progress | Partial | No | Python renderer classifies In Progress and Indeterminate categories; full source-period behavior is absent. |
-| REQ-010 Combine due-soon and upcoming-sprint work | Partial | No | Renderer now includes non-Done items due in the next seven calendar days; upcoming-sprint retrieval and merging remain absent. |
-| REQ-011 Deduplicate and sort planned work | Partial | No | Python renderer deduplicates issue keys and sorts due-soon entries; upcoming-sprint merging remains absent. |
-| REQ-012 Identify risks from impediments and configured fallback sources | Partial | No | Renderer now lists impediment issues and issues labeled risk; configurable fallback sources remain absent. |
-| REQ-013 Identify blockers from impediments, flags, and relationships | Partial | No | Python mapper detects impediment types and Jira flags; issue relationships are not mapped. |
-| REQ-014 Retrieve Jira epics as milestones | Partial | No | Renderer now surfaces Epic issues returned by Jira; dedicated epic retrieval and mapping are absent. |
-| REQ-015 Calculate completed, active, blocked, carry-over, velocity, and aging KPIs | Partial | No | `tools/metrics.py` calculates these metrics; it is a separate CLI tool and is not integrated into the weekly report workflow. |
-| REQ-016 Calculate RAG status with configured thresholds and precedence | Partial | No | KPI tool calculates RAG using CLI thresholds; rule precedence and full specification conditions are not implemented. |
-| REQ-017 Avoid inferred RAG labels when source data is missing | Partial | No | Renderer now avoids Green when required risk fields are missing and withholds RAG when blocker thresholds cannot be evaluated; complete threshold-based RAG remains absent. |
-| REQ-018 Display assignee names or `Unassigned` | Partial | No | Python mapper uses Jira display names and defaults to `Unassigned`; no UI exists. |
-| REQ-019 Do not expose account IDs, personal details, authorization headers, or credentials | Partial | No | Python mapping/report code omits account IDs and credentials; no centralized redacted logging or complete output verification exists. |
-| REQ-020 Include direct Jira issue links | Partial | No | Renderer creates encoded `/browse/{key}` links for issue rows; milestone/sprint link coverage and runtime verification remain. |
-| REQ-021 Include Jira links for milestones and sprints | Partial | No | Renderer links milestone issue records; sprint identifiers and links are not retrieved. |
-| REQ-022 Render `Not set` and avoid fabricated values | Partial | No | Python model/renderer use `Not set` for missing fields; missing-source states and complete field coverage remain absent. |
-| REQ-023 Deduplicate issues by Jira key across projects and boards | Partial | No | Python report renderer deduplicates by issue key; configured multi-board retrieval is absent. |
-| REQ-024 Accept and validate custom JQL | Partial | No | Python CLI accepts custom JQL and sends it to Jira; it does not run preflight validation. |
-| REQ-025 Generate all required Markdown sections in order | Partial | No | Python renderer emits the required section headings in order; multiple sections still lack source-complete data. |
-| REQ-026 Include report metadata and data-quality status | Partial | No | Python report includes period, generated time, team, scope, and data status; configuration revision and source warnings are absent. |
-| REQ-027 Report team workload without capacity or availability inference | Partial | No | Python renderer reports assignee counts and a no-capacity-inference note; configured five-person membership filtering is absent. |
-| REQ-028 Produce English output | Partial | No | Existing CLI report text is English; no UI localization implementation exists. |
-| REQ-029 Support manual and weekly scheduled report generation | No | No | Scheduler and application entry files are empty. |
-| REQ-030 Store drafts in the configured output directory without automatic distribution | Partial | No | Python CLI writes UTF-8 Markdown to its configured output directory; review-state gating and collision-safe report IDs are absent. |
-| REQ-031 Preserve report provenance and configuration version | No | No | No persistence implementation exists. |
-| REQ-032 Copy or export reviewed Markdown as UTF-8 with a deterministic filename | No | No | No export endpoint or UI implementation exists. |
-| REQ-033 Do not retrieve or render Confluence content | Yes, by exclusion | Yes, structurally | No Confluence integration exists in any source file. Runtime behavior is not executable because the application is absent. |
-| REQ-034 Distinguish complete, partial, unavailable, and no-data states | Partial | No | Python report has a single data-status field; the four required per-source/per-section states are absent. |
-| REQ-035 Stop on required failures and mark optional enrichment failures partial | Partial | No | Python CLI stops after Jira retrieval failure; optional enrichment and partial-source handling are absent. |
-| REQ-036 Keep non-sensitive configuration separate from credentials | No | No | Configuration modules are empty; no persistence exists. |
-| REQ-037 Restrict report output permissions to the local user | No | No | No file-output implementation exists. |
-| REQ-038 Record Jira request IDs or response status codes without authorization data | No | No | Jira client and logger are empty. |
-| REQ-039 Escape Markdown and generate valid Jira links | Partial | No | Renderer now escapes common Markdown/table characters and URL-encodes issue keys; full Markdown/link validation remains. |
-| REQ-040 Map SAP fields from validated Jira custom fields | No | No | Configuration and Jira mapper modules are empty. |
-| REQ-041 Include all required Completed This Week fields | Partial | No | Python renderer includes issue link, summary, assignee, type/priority, SAP fields, and resolution date; period filtering remains incorrect. |
-| REQ-042 Include all required Work in Progress fields | Partial | No | Python renderer includes core work-in-progress fields; source-backed blocker details and full configured SAP mapping remain absent. |
-| REQ-043 Include all required Planned Next Week fields | Partial | No | Renderer now populates due-soon issues and available fields; upcoming sprint work is unavailable. |
-| REQ-044 Include all required Risks and Issues fields | Partial | No | Renderer now populates identified impediment/label risks; impact and mitigation remain `Not set` because no source mapping exists. |
-| REQ-045 Include all required Blockers and Dependencies fields | Partial | No | Python renderer includes issue, priority, owner, age, and next action; relationship/source details remain absent. |
-| REQ-046 Include all required milestone fields | Partial | No | Renderer now includes returned Epic/milestone name, target, status, progress, and issue link; RAG and notes are unavailable. |
-| REQ-047 Include source period or sprint context for every KPI | Partial | No | Separate Python KPI tool labels metric source periods/sprints; weekly report does not integrate all KPIs. |
-| REQ-048 Produce deterministic report output | Partial | No | Python renderer sorts several sections and uses normalized records; generation timestamps and incomplete sort tie-breakers prevent full determinism. |
-| REQ-049 Support credential-free local configuration with environment credentials | Partial | No | Python CLI reads Jira credentials from environment; non-sensitive configuration revisioning and UI configuration are absent. |
-| REQ-050 Make no automatic changes to Jira records | Partial | No | Python Jira adapter issues read-only search requests; the TypeScript runtime is absent and the full application behavior is unverified. |
+| REQ-001 Environment Jira credentials | Yes | Yes | `jira-client.test.ts` verifies Basic auth and request IDs; env validation and secret redaction are covered. Live Jira auth is gated. |
+| REQ-002 Jira projects, boards, issues, sprints, epics, versions, fields | Partial | Partial | REST client retrieves issues, project/board access is validated, boards provide sprints, epics are mapped from issues, and custom fields are mapped. Jira project versions are not retrieved. |
+| REQ-003 Configuration validation | Yes | Partial | Configuration service, env validation, Jira preflight, mapping checks, JQL, and configuration UI are implemented; live Jira validation is not run. |
+| REQ-004 Safe classified failures | Yes | Yes | Jira client classifies auth, rate limit, HTTP, network, timeout, invalid JSON, and partial pages; API/logging tests verify safe envelopes. |
+| REQ-005 Local seven-day period and DST | Yes | Yes | Half-open period logic uses IANA time zones; unit test covers a DST transition. |
+| REQ-006 Default/overridden issue types | Yes | Yes | Scoped JQL includes configured project and issue types; `jira-client.test.ts` asserts the composed retrieval scope. |
+| REQ-007 Jira status categories | Yes | Yes | Mapper uses Jira category and has To Do/In Progress/Done boundary fixtures. |
+| REQ-008 Issues entering Done during period | Partial | Partial | Completed section uses Jira status-category change/resolution timestamps and half-open boundaries. Jira changelog transitions and reopened issues are not queried. |
+| REQ-009 Current In Progress issues | Yes | Yes | Grouping is by Jira In Progress category and domain fixtures cover it. |
+| REQ-010 Due-soon and upcoming sprint work | Partial | Partial | Due-date and board upcoming-sprint grouping is implemented. Selection from actual sprint membership depends on Jira issue sprint fields; no live multi-board acceptance run was made. |
+| REQ-011 Planned issue deduplication and ordering | Yes | Yes | Key deduplication and due-date/priority/key ordering are asserted in domain tests. |
+| REQ-012 Risk sources | Partial | Partial | Impediment, label, flag, and blocker-link risk sources are handled. Arbitrary configured risk fields and priorities are not exposed as separate settings. |
+| REQ-013 Blocker sources | Yes | Yes | Impediment types, Jira flags, and blocking links are mapped; domain/Jira tests exercise classification. |
+| REQ-014 Epic milestones and provenance | Yes | Partial | Epic mapper preserves its Jira key and source URL, progress, and target date; no live Jira epic query was run. |
+| REQ-015 KPIs | Partial | Partial | Completed, active, blocked, carry-over, velocity, aging, and due-date metrics are calculated and persisted. Carry-over uses selected closed/active sprint records and lacks changelog evidence for exact sprint-close membership. |
+| REQ-016 Configurable RAG | Partial | Partial | Red/Amber/Green precedence and configured priority/age/due thresholds exist. Date-only overdue precision does not distinguish “less than one day overdue”; milestone completeness can yield Not enough data. |
+| REQ-017 No inferred RAG | Yes | Yes | Empty issue sets and missing status/milestone data do not produce false Green; domain tests cover unavailable inputs. |
+| REQ-018 Assignee display names | Yes | Yes | Mapper keeps display names only; missing assignee renders `Unassigned`; privacy tests cover account IDs and email exclusion. |
+| REQ-019 No personal/credential leakage | Yes | Partial | Redaction, mapping, SQL schema, and fixture tests pass. A live acceptance scan of all generated artifacts is not possible without Jira credentials. |
+| REQ-020 Direct issue links | Yes | Yes | Markdown output test verifies direct Jira links; keys are URL-encoded. |
+| REQ-021 Sprint and milestone links | Yes | Partial | Sprint URLs are built from board/sprint IDs and epic URLs from Jira keys. Verified from mappings and output fixtures, not a live Jira site. |
+| REQ-022 Missing values | Yes | Yes | Renderer and report-output test cover `Not set` and `Unassigned` without inferred values. |
+| REQ-023 Cross-source deduplication | Yes | Yes | Normalization deduplicates by Jira issue key; duplicate fixture and unit assertion pass. |
+| REQ-024 Custom JQL validation | Yes | Partial | Configuration validation sends scoped JQL to Jira and reports a safe error; live syntax validation requires configured Jira credentials. |
+| REQ-025 Ordered Markdown sections | Yes | Yes | Report-output acceptance test asserts all required headings and their order. |
+| REQ-026 Report metadata and warning state | Yes | Yes | Renderer includes period, team, scope, timestamp, data source, configuration version, and warning state; output test verifies metadata. |
+| REQ-027 Workload names and counts only | Yes | Yes | Workload aggregates issue counts per configured member/Unassigned and does not estimate capacity. |
+| REQ-028 English output | Yes | Yes | UI, generated report strings, and documentation are English. |
+| REQ-029 Manual and weekly scheduling | Yes | Partial | Manual generation and weekly persisted schedule are implemented; timezone, claim lock, missed-run state, and UI save are tested. Full scheduled Jira generation awaits Jira credentials. |
+| REQ-030 Local drafts/no distribution | Yes | Yes | Worker writes local Markdown; app contains no email/publication integration. Export requires review. |
+| REQ-031 Provenance | Yes | Yes | Report snapshot, source snapshot, retrieval metadata, scope, period, and configuration revision are persisted and integration-tested. |
+| REQ-032 Reviewed copy/export | Yes | Yes | UI and service gate copy/export on Reviewed; deterministic filename and overwrite confirmation are covered by integration/UI tests. |
+| REQ-033 No Confluence | Yes | Yes | No Confluence connector or report source exists. |
+| REQ-034 Per-section source state | Yes | Partial | Complete/partial/unavailable/no-data states are rendered and stored. Tests cover partial enrichment and empty sections; every failure permutation is not individually exercised. |
+| REQ-035 Required/optional retrieval failure behavior | Yes | Partial | Required incomplete issue paging fails a generation; optional sprint failures mark affected sections. Automated fixtures cover partial paging; live source failure is not run. |
+| REQ-036 Separate local settings and credentials | Yes | Yes | Non-sensitive configuration revisions are stored in local PostgreSQL; credentials are environment-only and excluded from configuration persistence. |
+| REQ-037 Local output permissions | Yes | Partial | Worker/export use owner-only directory/file modes on POSIX; integration test checks exported file mode. Windows does not expose POSIX mode semantics. |
+| REQ-038 Request IDs/status diagnostics | Yes | Yes | Request IDs and HTTP status are logged; auth/token values are redacted. Route and Jira client tests cover diagnostics. |
+| REQ-039 Markdown escaping and links | Yes | Yes | Table-sensitive content is escaped and output fixtures check unsafe Markdown/link content. |
+| REQ-040 SAP mappings and types | Yes | Partial | Four mappings carry Jira field IDs and expected types; preflight checks available Jira field metadata. Live field validation remains gated. |
+| REQ-041 Completed section fields | Yes | Partial | Completed output includes normalized key/link, title, owner, type, priority, SAP fields and completion date where source data exists. Output acceptance uses deterministic fixtures. |
+| REQ-042 Work in Progress fields | Yes | Partial | Output includes issue identity/link, owner, priority, due/age, SAP fields, sprint and blocked state where available. |
+| REQ-043 Planned section fields | Yes | Partial | Planned grouping includes due/sprint candidates and renders normalized owner, sprint, due date, and SAP fields. No live multi-board run. |
+| REQ-044 Risks and Issues fields | Partial | Partial | Risk issue details, labels, links, dates, age, owner, and priority are rendered. Impact/mitigation may remain `Not set` because Jira does not supply them. |
+| REQ-045 Blockers and Dependencies fields | Yes | Partial | Blocker links preserve related source issue and details; fixture/output cases cover blockers, without a live Jira link check. |
+| REQ-046 Milestone details | Partial | Partial | Epic mapping supplies name, target, status, source, and completion percentage. Per-milestone RAG may remain `Not enough data` when inputs are incomplete. |
+| REQ-047 KPI source context | Yes | Yes | Each rendered and persisted KPI has source-period/sprint context; output tests verify context. |
+| REQ-048 Deterministic output | Yes | Yes | Stable grouping/sorting and fixed-time report fixture compare identical renders. |
+| REQ-049 Credential-free local config file | Partial | Partial | Credentials are environment-only and non-sensitive settings persist locally in PostgreSQL; a separate JSON/YAML configuration file is not implemented. |
+| REQ-050 No Jira writes | Yes | Yes | Client exposes retrieval methods only; Jira tests verify read/search requests and no write API is wired into the app. |
+| REQ-051 Confluence integration | N/A | N/A | Explicitly out of scope. |
+| REQ-052 Milestone source precedence beyond epics | N/A | N/A | Jira epics are the only milestone source. |
+| REQ-053 Application user authentication | N/A | N/A | Explicitly excluded for this local-only prototype. |
 
-## Exclusions and Out-of-Scope Requirements
+## Success criteria
 
-| Requirement | Status | Notes |
+| Criterion | Status | Evidence / limit |
 |---|---|---|
-| REQ-051 Confluence integration | N/A | Explicitly out of scope. |
-| REQ-052 Milestone source precedence beyond Jira epics | N/A | Explicitly out of scope. |
-| REQ-053 Application-user authentication and authorization | N/A | Explicitly out of scope. |
+| SC-001 Configure and generate in under five minutes | Not measured | UI workflow is covered with mocks; no timed human acceptance session. |
+| SC-002 Every available issue source link is valid | Partial | Deterministic links are generated and output-tested; Jira host/link resolution was not checked live. |
+| SC-003 Missing fields/assignees use required labels | Yes | Markdown and mapper tests assert `Not set`/`Unassigned`. |
+| SC-004 Duplicate keys appear once | Yes | Duplicate Jira fixture and normalizer test pass. |
+| SC-005 At least 95% successful attempts with available sources | Not measured | Performance fixture passes; no repeated live Jira success-rate trial. |
+| SC-006 Failures are visible and non-sensitive | Partial | Safe classifications and UI/API error handling are tested; live Jira failure scenarios are gated. |
+| SC-007 Unavailable KPI is not zero | Yes | Empty-input KPI tests assert null/unavailable. |
+| SC-008 Reviewed copy/export without distribution | Yes | End-to-end UI flow and PostgreSQL export gate tests pass. |
+| SC-009 Required sections and critical edge coverage | Partial | Required report sections plus empty, duplicate, missing, partial, status, RAG, and milestone fixtures are tested; changelog/reopen cases remain uncovered. |
+| SC-010 Empty period has no fabricated records/false zeros | Yes | Domain tests assert null/unavailable KPIs and no-data section states. |
+| SC-011 Complete report provenance and warnings | Yes | Output/evidence persistence tests verify metadata and source-state snapshots. |
+| SC-012 No credentials/contact data in outputs/logs/fixtures | Partial | Redaction, fixture, mapper, migration and permission tests pass; final Jira-backed artifact scan was not run. |
 
-## Success Criteria
+## Verification run
 
-| Success criterion | Status | Evidence / Notes |
-|---|---|---|
-| SC-001 Configure and generate a complete report in under five minutes | Not met | No runnable application. |
-| SC-002 Include valid source links for issue references | Not met | No report renderer. |
-| SC-003 Label missing fields and assignees correctly | Not met | No report renderer. |
-| SC-004 Deduplicate issue keys once per report section | Not met | No normalization logic. |
-| SC-005 Complete at least 95% of valid-source generation attempts | Not testable | No executable generation flow. |
-| SC-006 Surface authentication, JQL, source, and partial failures safely | Not met | No error handling or API implementation. |
-| SC-007 Mark unavailable KPIs as unavailable instead of zero | Not met | Metrics service is empty. |
-| SC-008 Review, copy, or export without automatic distribution | Not met | No frontend or export implementation. |
-| SC-009 Cover required sections and edge cases in tests | Not met | Python unit tests exist, but the specified TypeScript/API and full edge-case coverage are absent. |
-| SC-010 Generate an empty-period report without fabricated values | Not met | No report generation implementation. |
-| SC-011 Show reporting metadata and warning state in every report | Not met | No report renderer. |
-| SC-012 Avoid credentials and personal details in outputs and logs | Not verified | No runtime code or tests exist. |
+- `npm run build --prefix server`: passed.
+- `npm run typecheck --prefix client`: passed.
+- `npm test --prefix client`: 5 files, 17 tests passed (after the latest history/accessibility/workflow changes).
+- `TEST_DATABASE_URL=... npm test --prefix server`: 13 files passed, 1 live Jira file skipped; 54 tests passed, 1 skipped.
+- Live Jira smoke: skipped because Jira credentials and a non-production project key are not configured.
+- Docker Compose final rebuild/start: backend and frontend images built; database, backend, and frontend report healthy. `/api/health` returned `application=ready`, `database=ready`; frontend returned HTTP 200.
 
-## Runtime and Artifact Checks
-
-- Backend package manifest: empty
-- Frontend package manifest: empty
-- Backend entry point: empty
-- Health endpoint: empty
-- Database Compose configuration: absent
-- Dockerfiles: absent
-- TypeScript backend/frontend tests: absent; Python unit tests are present
-- Non-empty TypeScript application source files: 0 of 36
-- Specified React/Express application: not executable; Python CLI is executable
-
-## Conclusion
-
-The Python prototype implements a subset of report behavior, and this review added data-backed planned-work, risk, milestone, and safer Markdown/link rendering. These changes are not verified. Remaining `Gap` and `Partial` rows are in-scope work, not polish; they include the TypeScript/React application, Jira scope and validation, persistence, review/export, scheduling, and source lifecycle. No genuine functional requirement is being moved into the nice-to-have list.
-
-## Nice-to-have
-
-These optional presentation refinements do not replace specification requirements:
-
-- Add visual styling for Markdown report sections and tables.
-- Add a mobile-specific layout beyond the specified desktop and tablet support.
-- Add configurable column ordering for report tables.
+See [checkpoints/traceability.md](checkpoints/traceability.md) for requirement-to-task/test links and [release-checklist.md](release-checklist.md) for final acceptance fields.

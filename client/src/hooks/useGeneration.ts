@@ -1,0 +1,7 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "../api/client";
+import { cancelGeneration, getGeneration } from "../api/generations";
+import type { GenerationStatusResponse } from "@weekly-jira-report/shared";
+export function useGeneration(id: string) { return useQuery({ queryKey: ["generation", id], queryFn: () => getGeneration(id), enabled: Boolean(id), refetchInterval: (query) => ["Completed", "Failed", "Cancelled"].includes(query.state.data?.data.generation.state ?? "") ? false : 2000 }); }
+export function useStartGeneration() { const qc = useQueryClient(); return useMutation({ mutationFn: (input: { startDate: string; endDate: string; idempotencyKey: string; configurationVersion?: number }) => apiRequest<GenerationStatusResponse>("/reports/generations", { method: "POST", headers: { "Idempotency-Key": input.idempotencyKey }, body: JSON.stringify({ ...(input.startDate ? { periodStart: input.startDate } : {}), ...(input.endDate ? { periodEnd: input.endDate } : {}), ...(input.configurationVersion ? { configurationVersion: input.configurationVersion } : {}) }) }), onSuccess: () => qc.invalidateQueries({ queryKey: ["reports"] }) }); }
+export function useCancelGeneration() { const qc = useQueryClient(); return useMutation({ mutationFn: cancelGeneration, onSuccess: (_data, id) => qc.invalidateQueries({ queryKey: ["generation", id] }) }); }

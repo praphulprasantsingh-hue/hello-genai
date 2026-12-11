@@ -1,0 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
+import type { DataQualityException } from "@weekly-jira-report/shared";
+import { apiRequest } from "../api/client";
+export function useExceptions(reportId?: string, filters: { status?: string; severity?: string } = {}) { const params = new URLSearchParams(); if (filters.status) params.set("status", filters.status); if (filters.severity) params.set("severity", filters.severity); const query = params.size ? `?${params.toString()}` : ""; return useQuery({ queryKey: ["exceptions", reportId, filters], queryFn: () => apiRequest<{ items: DataQualityException[]; pagination: { page: number; pageSize: number; totalItems: number; totalPages: number } }>(`${reportId ? `/reports/${encodeURIComponent(reportId)}/exceptions` : "/exceptions"}${query}`) }); }

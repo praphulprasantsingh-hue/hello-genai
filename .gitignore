@@ -2,3 +2,17 @@
 __pycache__/
 *.py[cod]
 work/validation-results/
+node_modules/
+coverage/
+dist/
+**/dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+work/reports/generated/
+data/
+postgres-data/
+*.db
+*.sqlite
+*.sqlite3
