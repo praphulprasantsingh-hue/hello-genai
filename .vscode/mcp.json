@@ -1,3 +1,25 @@
-{
-  "servers": {}
+﻿{
+    "servers":  {
+                    "echo-windows":  {
+                                         "command":  "powershell",
+                                         "args":  [
+                                                      "-ExecutionPolicy",
+                                                      "Bypass",
+                                                      "-File",
+                                                      "./path/to/mcp-echo.ps1"
+                                                  ]
+                                     },
+                    "github":  {
+                                   "type":  "http",
+                                   "url":  "https://api.githubcopilot.com/mcp/"
+                               },
+                    "chrome-devtools":  {
+                                            "type":  "stdio",
+                                            "command":  "npx",
+                                            "args":  [
+                                                         "-y",
+                                                         "chrome-devtools-mcp@latest"
+                                                     ]
+                                        }
+                }
 }
