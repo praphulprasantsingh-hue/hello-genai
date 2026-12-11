@@ -25,6 +25,23 @@ Do not place credentials in source files or report output.
 
 The CLI writes a dated Markdown draft into the configured output directory.
 
+## KPI Metrics
+
+Generate Jira KPI metrics and an executive summary with:
+
+```powershell
+.\.venv\Scripts\python.exe tools\metrics.py `
+  --jira-base-url "https://jira.example.com" `
+  --jql "project = SAP ORDER BY updated DESC" `
+  --period-start "2026-12-01T00:00:00+00:00" `
+  --period-end "2026-12-08T00:00:00+00:00" `
+  --previous-sprint "Sprint 1" `
+  --current-sprint "Sprint 2" `
+  --output "work/reports/generated/kpis.md"
+```
+
+The command uses `JIRA_EMAIL` and `JIRA_API_TOKEN` from the environment. Story points default to `customfield_10016`; milestone fields and the 2-day aging and 3-day due-date thresholds can be overridden with CLI options.
+
 ## Test
 
 ```powershell

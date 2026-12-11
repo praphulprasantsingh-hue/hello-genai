@@ -20,6 +20,14 @@ Each entry below is an instruction file with a one-line description. Optional su
   + Target: `backlog.md`, `**/*.py`, `**/*jira*.md`
   + Status: battle-tested
 
+- [`./instructions/calculate-compound-interest.agent.md`](./calculate-compound-interest.agent.md) — Calculate compound interest and present the final amount and interest earned.
+  + Keywords: compound interest, final amount, interest earned, principal, annual rate, compounding periods
+  + Target: `tools/compound_interest.py`
+
+- [`./instructions/use-metrics.agent.md`](./use-metrics.agent.md) — Generate Jira KPI metrics and an executive summary with `tools/metrics.py`.
+  + Keywords: Jira metrics, KPIs, sprint metrics, velocity, carry-over, aging risks, RAG, executive summary
+  + Target: `tools/metrics.py`, `jira_client.py`, `models.py`
+
 - [`./instructions/write-meeting-notes.agent.md`](./write-meeting-notes.agent.md) — Summarize a meeting with decisions and assigned action items.
   + Keywords: meeting notes, meeting summary, minutes, action items, owners
   + Target: `**/*meeting*.md`, `notes.md`
