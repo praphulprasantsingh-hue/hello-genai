@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { JiraFieldMapping, ReportConfiguration, NormalizedIssue, StatusCategory } from "@weekly-jira-report/shared";
 
 type Json = Record<string, unknown>;
@@ -46,7 +47,15 @@ export function mapJiraEpic(raw: unknown, baseUrl: string, retrievedAt = new Dat
   const issue = record(raw); const fields = record(issue.fields); const key = text(issue.key) ?? "UNKNOWN";
   const progress = record(fields.progress); const percentage = typeof progress.percent === "number" ? progress.percent : null;
   const dueDate = text(fields.duedate);
-  return { id: text(issue.id) ?? key, sourceType: "jira-epic" as const, sourceIdentifier: key, name: text(fields.summary) ?? "Not set", targetDate: dueDate, status: display(fields.status), progress: percentage === null ? null : `${percentage}%`, ragStatus: dueDate && dueDate < new Date().toISOString().slice(0, 10) && percentage !== 100 ? "Red" as const : "Not enough data" as const, sourceUrl: key === "UNKNOWN" ? null : `${baseUrl.replace(/\/$/, "")}/browse/${encodeURIComponent(key)}`, completionPercentage: percentage, retrievedAt };
+  return { id: stableMilestoneId(key), sourceType: "jira-epic" as const, sourceIdentifier: key, name: text(fields.summary) ?? "Not set", targetDate: dueDate, status: display(fields.status), progress: percentage === null ? null : `${percentage}%`, ragStatus: dueDate && dueDate < new Date().toISOString().slice(0, 10) && percentage !== 100 ? "Red" as const : "Not enough data" as const, sourceUrl: key === "UNKNOWN" ? null : `${baseUrl.replace(/\/$/, "")}/browse/${encodeURIComponent(key)}`, completionPercentage: percentage, retrievedAt };
+}
+
+function stableMilestoneId(sourceIdentifier: string): string {
+  const hash = createHash("sha1").update(`weekly-jira-report:milestone:${sourceIdentifier}`).digest("hex").slice(0, 32).split("");
+  hash[12] = "5";
+  hash[16] = ((Number.parseInt(hash[16], 16) & 0x3) | 0x8).toString(16);
+  const value = hash.join("");
+  return `${value.slice(0, 8)}-${value.slice(8, 12)}-${value.slice(12, 16)}-${value.slice(16, 20)}-${value.slice(20)}`;
 }
 
 function custom(fields: Json, mapping?: JiraFieldMapping): string | null { return mapping ? display(fields[mapping.fieldId]) : null; }

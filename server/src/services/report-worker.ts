@@ -50,7 +50,7 @@ export async function runGeneration(generationId: string, requestedPeriod?: { st
     const jira = new JiraRestClient(baseUrl, credentials);
     const retrievedAt = new Date();
     const fields = ["summary", "issuetype", "status", "statuscategorychangedate", "assignee", "priority", "created", "resolutiondate", "duedate", "labels", "sprint", "issuelinks", "project", "flagged", "progress", "epic-link", ...Object.values(job.settings.sapFieldMappings).map((mapping) => mapping.fieldId)];
-    const fetched = await jira.searchAllIssues<Record<string, unknown>>(jql, fields, generationId, 100, async () => {
+    const fetched = await jira.searchAllIssues<Record<string, unknown>>(jql, fields, generationId, 500, async () => {
       const state = await query<{ cancellation_requested: boolean }>("SELECT cancellation_requested FROM report_generations WHERE id=$1", [generationId]);
       if (state.rows[0]?.cancellation_requested) {
         await query("UPDATE report_generations SET state='Cancelled',updated_at=NOW() WHERE id=$1 AND state='Running'", [generationId]);
@@ -78,7 +78,7 @@ export async function runGeneration(generationId: string, requestedPeriod?: { st
     const availability = built.availability;
     const metadata = { generatedAt: retrievedAt.toISOString(), configurationVersion: Number((job.settings as unknown as { version?: number }).version ?? 1), warnings: [...fetched.warnings, ...sprintWarnings], partial: sprintWarnings.length > 0, rag: built.rag, reportContent: built, sourceAvailability: availability };
     await new PostgresReportRepository().create({ id: reportId, generationId, configurationRevisionId: job.configuration_revision_id, periodStart: new Date(`${period.start}T00:00:00.000Z`), periodEnd: new Date(`${period.end}T00:00:00.000Z`), jiraScope: job.settings.jiraScope.projectKeys.join(","), teamName: job.settings.teamRules.teamName, reviewState: "Draft", markdown: built.markdown, normalizedSnapshot: snapshot, metadata, reviewNotes: null, reviewedAt: null });
-    await new JiraNormalizationRepository().saveReportInputs({ reportId, issues, sprints, milestones, metrics: built.metrics, period, requestId: generationId, sourceUrl: `${baseUrl}/rest/api/3/search/jql`, responseStatus: fetched.responseStatus, startedAt: retrievedAt, endedAt: new Date(), partial: fetched.partial, availability });
+    await new JiraNormalizationRepository().saveReportInputs({ reportId, issues, sprints, milestones, metrics: built.metrics, period, requestId: generationId, sourceUrl: `${baseUrl}/rest/api/2/search`, responseStatus: fetched.responseStatus, startedAt: retrievedAt, endedAt: new Date(), partial: fetched.partial, availability });
     await new DataQualityRepository().createMany(built.exceptions.map(({ detectedAt: _detected, resolvedAt: _resolved, resolutionStatus: _resolution, ...item }) => ({ ...item, reportId })));
     const outputDirectory = path.resolve(job.settings.outputDirectory);
     await mkdir(outputDirectory, { recursive: true, mode: 0o700 });

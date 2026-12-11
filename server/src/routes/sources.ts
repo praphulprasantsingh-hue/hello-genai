@@ -14,7 +14,7 @@ sourcesRouter.get("/sources/status", async (_request, response, next) => {
     if (!email || !token) return sendSuccess(response, [{ source: "Jira", status: "not_configured", message: "Jira credentials are not configured in the server environment." }]);
     const client = new JiraRestClient(String(configuration.settings.jiraBaseUrl ?? ""), { email, apiToken: token });
     try {
-      const result = await client.requestJson<{ displayName?: string }>("/rest/api/3/myself", {}, randomUUID());
+      const result = await client.requestJson<{ displayName?: string }>("/rest/api/2/myself", {}, randomUUID());
       return sendSuccess(response, [{ source: "Jira", status: "available", checkedAt: new Date().toISOString(), requestId: result.requestId }]);
     } catch (error) {
       const message = error instanceof JiraApiError ? error.message : "Jira is unavailable.";

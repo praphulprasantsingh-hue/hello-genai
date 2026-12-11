@@ -16,7 +16,7 @@ describe("Jira REST client skeleton", () => {
   it("keeps configured projects, issue types, and custom JQL in the same validated retrieval scope", () => {
     expect(buildScopedJql({ jiraScope: { projectKeys: ["SAP", "OPS"], boardIds: [], issueTypes: ["Task", "Bug"], customJql: "labels = delivery" } })).toBe('(project = "SAP" OR project = "OPS") AND (issuetype = "Task" OR issuetype = "Bug") AND (labels = delivery)');
   });
-  it("sends Jira API v3 requests with auth and request IDs", async () => {
+  it("sends Jira API v2 compatible requests with auth and request IDs", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ issues: [] }), { status: 200 }),
     );
@@ -29,7 +29,7 @@ describe("Jira REST client skeleton", () => {
     );
 
     expect(result).toMatchObject({ data: { issues: [] }, statusCode: 200, requestId: "request-123" });
-    expect(fetcher.mock.calls[0][0]).toBe("https://jira.example.invalid/rest/api/3/search/jql");
+    expect(fetcher.mock.calls[0][0]).toBe("https://jira.example.invalid/rest/api/2/search");
     const init = fetcher.mock.calls[0][1] as RequestInit;
     const headers = new Headers(init.headers);
     expect(headers.get("authorization")).toMatch(/^Basic /);
@@ -87,14 +87,14 @@ describe("Jira REST client skeleton", () => {
       .rejects.toMatchObject({ kind: "invalid-json", retryable: false, statusCode: 200 });
   });
 
-  it("follows Jira next-page tokens and returns deterministic key order", async () => {
+  it("follows Jira start offsets and returns deterministic key order", async () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(JSON.stringify({ issues: [{ key: "SAP-12" }], nextPageToken: "page-2", isLast: false }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ issues: [{ key: "SAP-2" }], isLast: true }), { status: 200 }));
     const result = await clientWith(fetcher).searchAllIssues<{ key: string }>("project = SAP", ["key"], "page-request");
     expect(result.issues.map((issue) => issue.key)).toEqual(["SAP-2", "SAP-12"]);
-    const secondRequest = JSON.parse(String((fetcher.mock.calls[1][1] as RequestInit).body)) as { nextPageToken: string };
-    expect(secondRequest.nextPageToken).toBe("page-2");
+    const secondRequest = JSON.parse(String((fetcher.mock.calls[1][1] as RequestInit).body)) as { startAt: number };
+    expect(secondRequest.startAt).toBe(1);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
