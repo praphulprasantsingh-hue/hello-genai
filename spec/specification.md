@@ -1,17 +1,17 @@
-# Feature Specification: Jira/Confluence Weekly Status Report Generator
+# Feature Specification: Jira Weekly Status Report Generator
 
 > Governed by: `./constitution.md`
 
 **Feature Branch**: `001-weekly-status-report`
 **Created**: 2026-12-11
 **Status**: Draft
-**Input**: User description: Build a local, review-first application that creates weekly stakeholder status reports from Jira and Confluence data for a five-person SAP Brownfield implementation team.
+**Input**: User description: Build a local, review-first application that creates weekly stakeholder status reports from Jira data for a five-person SAP Brownfield implementation team.
 
 ## Scope Baseline *(mandatory)*
 
 - **Discovery method**: Reviewed `project_spec.md` and `spec/constitution.md`, including functional requirements, report format, data mapping, security constraints, error handling, acceptance criteria, and open questions.
 - **Total items discovered**: 13 specification sections
-- **Items in scope**: 13 specification sections. All sections apply to the initial release, with the exception of automatic distribution, which is explicitly excluded.
+- **Items in scope**: 13 specification sections. All sections apply to the initial release, with the exception of automatic distribution and Confluence integration, which are explicitly excluded.
 
 ---
 
@@ -128,8 +128,62 @@ A Scrum Master runs the report manually or uses a local weekly schedule to creat
 - How are duplicate planned items from the next-seven-days and upcoming-sprint views handled?
 - What happens when a milestone comes from an unsupported source or has no target date?
 - How are authentication failures, invalid URLs, network failures, API rate limits, and timeouts distinguished?
-- What happens when Confluence data is unavailable but Jira data is complete?
 - How are Markdown special characters and Jira links safely rendered?
+
+## Scope Decisions *(mandatory)*
+
+- **Runtime:** The prototype uses Node.js 26.15.0 LTS, TypeScript 5, React 18.3, Vite 5, Express 4, PostgreSQL 15, Docker, and Docker Compose.
+- **Confluence:** Confluence integration is out of scope for this prototype. Jira is the only report source.
+- **Authentication:** The prototype is single-user and local-only. It does not provide application-user login or role-based authorization.
+- **Credential setup:** Jira credentials are supplied through environment variables and validated at startup. Credential entry, rotation, and secrets-manager integration are out of scope.
+- **Localization:** English-only output is in scope. Local-language output is out of scope.
+- **User authentication:** Application authentication and authorization are out of scope because the prototype runs only on a trusted local machine.
+- **Database retention:** Reports and source snapshots are retained until the local user deletes them. Automated retention, archival, and anonymization are out of scope.
+- **Accessibility:** Core keyboard operability and semantic labels are required; formal accessibility certification and comprehensive responsive-layout testing are out of scope.
+- **Performance:** The prototype targets up to 2,000 Jira issues per report and one active report-generation run at a time. Formal load testing and multi-user concurrency are out of scope.
+- **Advanced API behavior:** OAuth, API versioning, cross-origin support, asynchronous job queues, and distributed cancellation are out of scope.
+
+## Prototype Decisions *(mandatory)*
+
+### Reporting Rules
+
+- **Reporting period:** Use `[start midnight, end midnight)` in the configured time zone. Scheduled runs use the same rule.
+- **Upcoming sprint:** Use the earliest configured sprint that has not ended for each configured board. If no upcoming sprint exists, omit planned-sprint items and mark that source as no-data.
+- **Carry-over:** Count an issue that was incomplete when its configured active sprint closed and remains incomplete in the next configured sprint.
+- **Velocity:** Count issues that entered the Done status category during the selected sprint. Missing story points do not affect this metric.
+- **RAG thresholds:** Red is an overdue critical/high blocker of at least one day or a missed milestone. Amber is an issue due within three days, overdue by less than one day, or older than the configured aging threshold. Green applies otherwise. Evaluate Red, then Amber, then Green.
+- **Milestones:** Use Jira epics only. Duplicate epic identifiers are deduplicated by Jira issue key.
+- **SAP field mappings:** Store a Jira custom-field ID and expected type for each SAP field. Validate IDs and types before saving configuration.
+- **Team membership:** Configure Jira assignee identities for the five team members. Issues assigned outside the team are excluded from team workload but remain visible in other report sections.
+
+### Authentication and Data Handling
+
+- **Application access:** The prototype is local-only and assumes the host user is trusted. No application login or role model is provided.
+- **Credentials:** Read Jira credentials from environment variables. The UI never displays or edits credentials.
+- **Data retention:** Keep reports and source snapshots until the local user deletes them. Automated archival and anonymization are out of scope.
+- **Reproducibility:** Store an immutable normalized Jira snapshot containing all fields needed to reproduce the report.
+- **Configuration versions:** A report references the immutable configuration revision active at generation time. Existing reports are not changed when configuration changes.
+
+### Review, Export, and Scheduling
+
+- **Review workflow:** Report states are Draft, Needs Correction, and Reviewed. A trusted local user may change states; review is required before export.
+- **Export:** Export as UTF-8 Markdown with the filename `<report-period>-<report-id>.md`. Existing files are not overwritten without explicit confirmation.
+- **Schedule:** Run weekly at the configured local time and time zone. One generation may run at a time; missed runs are recorded and not automatically replayed. A failed run is retried once, then reported as failed.
+
+### API Contract
+
+- **Responses:** Use a stable JSON envelope containing `data`, `warnings`, and `requestId`.
+- **Errors:** Use a stable error object containing `code`, `message`, `field`, and `requestId`. Error messages do not expose credentials or internal details.
+- **Status codes:** Use `200` for successful reads, `201` for created resources, `202` for accepted generation requests, `400` for invalid input, `401`/`403` for authentication/authorization failures, `404` for missing resources, `409` for conflicting state, `422` for validation failures, and `500`/`502`/`503` for server or source failures.
+- **Pagination:** List endpoints use `page`, `pageSize`, `totalItems`, and `totalPages`.
+- **Generation lifecycle:** Generation states are Queued, Running, Completed, Failed, and Cancelled. Cancellation is supported only while a run is Queued or Running.
+- **Idempotency:** Repeating a generation request with the same idempotency key returns the existing generation result; the key is valid for 24 hours.
+
+### UI and Quality
+
+- **Accessibility:** Use semantic labels, keyboard-operable controls, visible focus, and announced status/error changes.
+- **Responsive behavior:** Support desktop and standard tablet widths; mobile-specific layouts are out of scope.
+- **Scale:** Support up to 2,000 Jira issues per report, a 30-second source request timeout, and one active generation at a time.
 
 ## Use Cases *(mandatory)*
 
@@ -206,12 +260,12 @@ The API uses a JSON request and response format for application data. Markdown c
 - **GET /api/reports/{reportId}/markdown**: Returns the report Markdown for copy or download.
   - **Response data:** Markdown text, report identifier, generation timestamp, and content type.
 - **POST /api/reports/{reportId}/review**: Records a human review decision.
-  - **Request data:** Review status, reviewer identifier or display label, optional review notes.
+  - **Request data:** Review status, optional review notes.
   - **Response data:** Review status, timestamp, and report identifier.
 
 ### Data Quality and Source Status
 
-- **GET /api/sources/status**: Returns the current Jira and Confluence source status.
+- **GET /api/sources/status**: Returns the current Jira source status.
   - **Response data:** Source name, connectivity status, authentication status, last checked timestamp, rate-limit status, and non-sensitive error summary.
 - **GET /api/reports/{reportId}/exceptions**: Lists data-quality exceptions associated with a report.
   - **Response data:** Exception type, affected section, source, missing field, partial-response detail, timestamp, and resolution status.
@@ -229,7 +283,7 @@ The API uses a JSON request and response format for application data. Markdown c
 ### Screen 1: Dashboard
 
 - **Purpose:** Provide a concise overview of report readiness and recent activity.
-- **Visible information:** Current configuration status, Jira and Confluence source status, latest report, latest report status, recent report list, and primary Generate Report action.
+- **Visible information:** Current configuration status, Jira source status, latest report, latest report status, recent report list, and primary Generate Report action.
 - **User actions:** Generate a report, open a recent report, review source status, and navigate to configuration.
 - **Empty state:** Explain that configuration is required before the first report can be generated.
 
@@ -252,7 +306,7 @@ The API uses a JSON request and response format for application data. Markdown c
 
 - **Purpose:** Review the complete report before distribution.
 - **Visible information:** Report metadata, Executive Summary, RAG and KPI Summary, Completed This Week, Work in Progress, Planned Next Week, Risks and Issues, Blockers and Dependencies, Milestones, Team Workload, and Data Quality / Exceptions.
-- **User actions:** Navigate sections, open source links, copy Markdown, download Markdown, add review notes, and mark the report as reviewed or needs correction.
+- **User actions:** Navigate sections, open source links, copy Markdown, download Markdown, add review notes, and mark the report as reviewed or needs correction. Export is disabled until the report is Reviewed.
 - **Missing data:** Display `Not set`, `Unassigned`, unavailable, partial, or no-data labels as applicable.
 
 ### Screen 5: Data Quality
@@ -276,7 +330,7 @@ The API uses a JSON request and response format for application data. Markdown c
 - **Purpose:** Stores non-sensitive settings used to generate reports.
 - **Fields:** identifier, name, Jira base URL, project keys, board or sprint identifiers, issue types, custom JQL, reporting-period rule, time zone, team rules, SAP field mappings, RAG thresholds, output directory, version, active status, created timestamp, updated timestamp.
 - **Relationships:** Has many reports; has many configuration revisions.
-- **Constraints:** Credentials are not stored. A single active configuration is allowed.
+- **Constraints:** Credentials are not stored. A single active configuration is allowed. Jira field mappings are stored as named keys with Jira custom-field IDs and expected field types.
 
 ### ConfigurationRevision
 
@@ -343,38 +397,38 @@ The API uses a JSON request and response format for application data. Markdown c
 
 ### SourceSnapshot
 
-- **Purpose:** Records the state and provenance of a Jira or Confluence retrieval.
-- **Fields:** identifier, report identifier, source type, source URL, request identifier, response status, retrieval start, retrieval end, partial-data status, record count, warning summary.
+- **Purpose:** Records the state and provenance of a Jira retrieval.
+- **Fields:** identifier, report identifier, source type, source URL, request identifier, response status, retrieval start, retrieval end, partial-data status, record count, normalized-data snapshot, warning summary.
 - **Relationships:** Belongs to one report.
-- **Constraints:** Authorization headers and tokens are never stored.
+- **Constraints:** Authorization headers and tokens are never stored. The normalized snapshot contains only the fields needed to reproduce the report and is immutable after creation.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **REQ-001**: The system MUST authenticate to Jira using an API token or personal access token stored outside source control.
+- **REQ-001**: The system MUST authenticate to Jira using an API token or personal access token supplied through environment variables and stored outside source control.
 - **REQ-002**: The system MUST support Jira REST API retrieval for configured projects, boards, sprints, issues, epics, versions, and configured custom fields.
 - **REQ-003**: The system MUST validate Jira base URL, project keys, issue types, reporting period, team rules, field mappings, output directory, and other required configuration at startup.
 - **REQ-004**: The system MUST return clear, non-sensitive errors for authentication, connectivity, invalid URL, invalid project, invalid JQL, rate-limit, timeout, and partial-response failures.
-- **REQ-005**: The system MUST default the reporting period to the previous seven calendar days using an explicit start and end timestamp in the configured time zone.
+- **REQ-005**: The system MUST default the reporting period to the previous seven calendar days using a half-open interval `[start, end)` measured from local midnight in the configured time zone, with daylight-saving transitions handled by the configured time zone.
 - **REQ-006**: The system MUST include Epic, Story, Task, Bug, and Impediment issue types unless a valid configuration override excludes them.
 - **REQ-007**: The system MUST classify issues using Jira status categories as To Do, In Progress, or Done and MUST NOT treat an issue as done unless Jira reports the Done category.
 - **REQ-008**: The system MUST retrieve issues that entered the Done status category during the reporting period and display them in Completed This Week.
 - **REQ-009**: The system MUST retrieve issues currently in the In Progress status category and display them in Work in Progress.
-- **REQ-010**: The system MUST combine issues due within the next seven calendar days with issues assigned to the upcoming sprint for Planned Next Week.
+- **REQ-010**: The system MUST combine issues due within the next seven calendar days with issues assigned to the configured upcoming sprint for Planned Next Week. When multiple boards are configured, the system MUST select the upcoming sprint for each board and deduplicate the combined result by issue key.
 - **REQ-011**: The system MUST deduplicate planned work by issue key and sort it by due date, priority, and issue key.
 - **REQ-012**: The system MUST identify risks primarily from Impediment issue types and may include configured priority, due-date, label, flag, or custom-field sources.
 - **REQ-013**: The system MUST identify blockers from dedicated Impediment issues and supported Jira flags or blocker relationships.
-- **REQ-014**: The system MUST retrieve configured milestones from Jira epics or versions/releases and preserve the configured source.
-- **REQ-015**: The system MUST calculate completed items, in-progress items, blocked item count, carry-over count, velocity, and aging-risk count from normalized Jira issue data.
-- **REQ-016**: The system MUST calculate RAG status using configurable thresholds, with Red for a critical or high overdue blocker or missed delivery milestone, Amber for warning or aging risks, and Green when no red or amber condition is met.
+- **REQ-014**: The system MUST retrieve milestones from Jira epics and preserve the epic source.
+- **REQ-015**: The system MUST calculate completed items, in-progress items, blocked item count, carry-over count, velocity, and aging-risk count from normalized Jira issue data. Carry-over MUST count issues that were in a configured active sprint at its close and remain incomplete at the start of the next configured sprint. Velocity MUST be the count of issues that entered the Done status category during the selected sprint.
+- **REQ-016**: The system MUST calculate RAG status using configurable thresholds. Red MUST apply when a critical or high-priority blocker is overdue by one or more days or a milestone is missed. Amber MUST apply when an issue is due within three calendar days, is overdue by less than one day, or exceeds the configured aging threshold. Green MUST apply when no red or amber condition exists. Rule precedence MUST be Red, then Amber, then Green.
 - **REQ-017**: The system MUST NOT infer a RAG label when required source data is missing.
 - **REQ-018**: The system MUST display Jira assignee names and MUST show `Unassigned` when no assignee is available.
 - **REQ-019**: The system MUST NOT expose Jira account IDs, email addresses, personal contact details, authorization headers, or credentials in reports or logs.
 - **REQ-020**: The system MUST include a direct Jira issue link for every issue with a Jira key.
 - **REQ-021**: The system MUST include direct Jira links for milestone and sprint references when a Jira URL is available.
 - **REQ-022**: The system MUST render unknown or missing fields as `Not set` and MUST NOT fabricate estimates, dates, completion states, or SAP-specific values.
-- **REQ-023**: The system MUST deduplicate issues by Jira key across projects, boards, and retrieval sources.
+- **REQ-023**: The system MUST deduplicate issues by Jira key across projects and boards. The prototype supports one Jira instance; a Jira instance identifier is not part of the deduplication key.
 - **REQ-024**: The system MUST accept custom JQL, validate it through Jira or a local preview run, and identify failed query syntax.
 - **REQ-025**: The system MUST generate a Markdown draft containing the ordered sections Executive Summary, RAG and KPI Summary, Completed This Week, Work in Progress, Planned Next Week, Risks and Issues, Blockers and Dependencies, Milestones, Team Workload, and Data Quality / Exceptions.
 - **REQ-026**: The system MUST include report metadata for reporting period, team, Jira scope, generation timestamp, data source, configuration version, and warning or partial-data status.
@@ -383,15 +437,15 @@ The API uses a JSON request and response format for application data. Markdown c
 - **REQ-029**: The system MUST generate reports manually and support a local weekly schedule.
 - **REQ-030**: The system MUST store drafts in the configured output directory and MUST NOT publish, email, or distribute reports automatically.
 - **REQ-031**: The system MUST preserve report provenance, including source period, Jira scope, generation time, configuration version, and data-quality status.
-- **REQ-032**: The system MUST allow a user to copy or export a reviewed Markdown draft.
-- **REQ-033**: The system MUST retrieve and map Confluence content only for configured report inputs and MUST surface unavailable Confluence data without affecting Jira-backed sections unless explicitly configured as required.
-- **REQ-034**: The system MUST distinguish complete, partial, unavailable, and no-data states for each report section.
-- **REQ-035**: The system MUST stop draft generation for failed required data retrieval or clearly mark the affected sections unavailable.
+- **REQ-032**: The system MUST allow a user to copy or export a reviewed Markdown draft as UTF-8 with a deterministic filename.
+- **REQ-033**: The system MUST NOT retrieve or render Confluence content in this prototype.
+- **REQ-034**: The system MUST distinguish complete, partial, unavailable, and no-data states for each report section. A complete section has all required source data; partial has some required data missing; unavailable means the required source failed; no-data means the source succeeded but returned no matching records.
+- **REQ-035**: The system MUST stop draft generation when Jira retrieval required for a report fails. Optional section enrichment failures MUST produce a partial report with the affected section marked unavailable.
 - **REQ-036**: The system MUST preserve locally configured non-sensitive settings separately from credentials.
-- **REQ-037**: The system MUST restrict report output permissions according to local organizational policy.
+- **REQ-037**: The system MUST create report output with permissions restricted to the local user.
 - **REQ-038**: The system MUST record Jira request IDs or response status codes for diagnostics instead of authorization headers or tokens.
 - **REQ-039**: The system MUST escape Markdown-sensitive content and generate valid Jira links.
-- **REQ-040**: The system MUST allow configured SAP module/workstream, implementation/testing phase, transport/request ID, and environment values to be mapped from Jira fields without inventing values.
+- **REQ-040**: The system MUST allow configured SAP module/workstream, implementation/testing phase, transport/request ID, and environment values to be mapped from Jira fields without inventing values. Each mapping MUST identify a Jira custom-field ID and expected field type; invalid IDs or incompatible types MUST fail configuration validation.
 - **REQ-041**: The system MUST include issue key, title, Jira link, assignee, issue type, priority, SAP fields, and supported completion information in Completed This Week.
 - **REQ-042**: The system MUST include issue key, title, Jira link, assignee, priority, due date, age, SAP fields, and blocked state in Work in Progress.
 - **REQ-043**: The system MUST include assignee, sprint name, due date, and relevant SAP fields in Planned Next Week.
@@ -400,21 +454,21 @@ The API uses a JSON request and response format for application data. Markdown c
 - **REQ-046**: The system MUST include milestone name, target date, current status or progress, RAG status, linked Jira source, and supported completion percentage in Milestones.
 - **REQ-047**: The system MUST include source period or sprint context with every KPI value.
 - **REQ-048**: The system MUST provide deterministic report output for identical inputs and configuration.
-- **REQ-049**: The system MUST support a local configuration file containing no credentials.
-- **REQ-050**: The system MUST make no automatic changes to Jira or Confluence records.
+- **REQ-049**: The system MUST support a local configuration file containing no credentials. Credentials MUST be supplied through environment variables.
+- **REQ-050**: The system MUST make no automatic changes to Jira records.
 
-### Clarifications
+### Out-of-Scope Requirements
 
-- **REQ-051**: The system MUST determine the source and scope of Confluence content for report generation. [NEEDS CLARIFICATION: Which Confluence spaces, pages, or data should contribute to reports, and are Confluence records required or optional?]
-- **REQ-052**: The system MUST define milestone source precedence when both Jira epics and versions/releases are configured. [NEEDS CLARIFICATION: Should milestones come from epics, versions/releases, or both, and which source takes precedence?]
-- **REQ-053**: The system MUST apply a specific carry-over and velocity definition. [NEEDS CLARIFICATION: Is carry-over based on an issue remaining open from the prior sprint, and is velocity based on completed issue count or completed story points?]
+- **REQ-051**: Confluence integration is out of scope for this prototype.
+- **REQ-052**: Milestone source precedence is out of scope because the prototype MUST use Jira epics only.
+- **REQ-053**: Application-user authentication and authorization are out of scope for the local-only prototype.
 
 ### Key Entities
 
 - **Report**: A generated weekly draft with reporting period, scope, metadata, sections, warnings, and provenance.
 - **Issue**: A normalized Jira item with key, title, status category, assignee, issue type, priority, dates, labels, sprint, blocker state, and mapped SAP fields.
 - **Sprint**: A Jira sprint with name, dates, status, and associated issues.
-- **Milestone**: A delivery milestone sourced from a Jira epic or version/release with target date, progress, RAG status, and source link.
+- **Milestone**: A delivery milestone sourced from a Jira epic with target date, progress, RAG status, and source link.
 - **Risk or Impediment**: A Jira issue or configured source that represents a delivery risk or blocker.
 - **KPI**: A calculated metric with value, source period or sprint, calculation state, and availability status.
 - **Configuration**: Non-sensitive project scope, field mappings, thresholds, reporting period, team rules, and output settings.

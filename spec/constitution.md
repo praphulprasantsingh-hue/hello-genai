@@ -2,8 +2,8 @@
 
 ## Project
 
-- **Name:** Jira/Confluence Weekly Status Report Generator
-- **Purpose:** Generate stakeholder-ready weekly status reports from Jira and Confluence data for a five-person SAP Brownfield implementation team.
+- **Name:** Jira Weekly Status Report Generator
+- **Purpose:** Generate stakeholder-ready weekly status reports from Jira data for a five-person SAP Brownfield implementation team.
 - **Target users:** Scrum Masters, product owners, steering committees, SAP workstream leads, and other stakeholders who review weekly delivery health.
 
 The application must produce deterministic, traceable reports from Jira data, preserve missing-data visibility, and never publish or distribute reports automatically.
@@ -14,7 +14,7 @@ The application must produce deterministic, traceable reports from Jira data, pr
 - Backend: Node.js 26.15.0 LTS with Express 4
 - Database: PostgreSQL 15
 - Containerization: Docker and Docker Compose
-- API integration: Jira REST API v3 and Confluence REST API v2
+- API integration: Jira REST API v3
 - Language: TypeScript 5
 - Configuration: environment variables for secrets and local configuration files for non-sensitive settings
 - Output: Markdown reports for human review
@@ -32,7 +32,6 @@ The application must produce deterministic, traceable reports from Jira data, pr
   - `src/routes/`: HTTP route definitions
   - `src/services/`: application and business logic
   - `src/jira/`: Jira API integration and mapping
-  - `src/confluence/`: Confluence API integration and mapping
   - `src/models/`: persistence and domain models
   - `src/renderers/`: report rendering
   - `src/middleware/`: Express middleware
@@ -68,7 +67,7 @@ Keep modules focused on one responsibility. Place tests beside the code they ver
 
 - Keep frontend, backend, shared types, and database concerns separated.
 - Use a clear API boundary between the React client and Express server.
-- Keep Jira and Confluence integration logic isolated from report rendering and business rules.
+- Keep Jira integration logic isolated from report rendering and business rules.
 - Normalize external API responses before applying metrics, RAG rules, or report formatting.
 - Treat the specification as the source of truth for behavior and acceptance criteria.
 - Prefer small, focused modules with explicit dependencies and testable boundaries.
@@ -81,7 +80,7 @@ Keep modules focused on one responsibility. Place tests beside the code they ver
 - Render unknown or missing values as `Not set`; render missing assignees as `Unassigned`.
 - Never infer missing SAP fields, completion states, estimates, or dates.
 - Never present unavailable metrics as zero.
-- Include a direct Jira or Confluence link whenever a source record is available.
+- Include a direct Jira link whenever a source record is available.
 - Mark partial or failed data retrieval visibly in the report.
 - Keep report generation deterministic for the same inputs and configuration.
 - Preserve the required report sections and their order.
@@ -121,16 +120,16 @@ Keep modules focused on one responsibility. Place tests beside the code they ver
 - Use migrations for every schema change.
 - Keep database access behind repository or data-access modules.
 - Preserve report provenance, generation time, source period, and configuration version.
-- Do not store Jira or Confluence tokens in database tables.
+- Do not store Jira tokens in database tables.
 
 ## Testing and Quality
 
 - Add tests for Jira authentication, JQL validation, empty reporting periods, duplicate issue keys, missing fields, partial failures, status-category boundaries, RAG thresholds, and Markdown rendering.
-- Test report generation with mocked Jira and Confluence responses before live integration.
+- Test report generation with mocked Jira responses before live integration.
 - Verify that credentials never appear in logs, responses, reports, or test fixtures.
 - Validate configuration and required environment variables in automated tests.
 - Run frontend, backend, and database validation before considering a change complete.
-- Keep tests deterministic and independent of live Jira or Confluence data.
+- Keep tests deterministic and independent of live Jira data.
 
 ## Delivery and Operations
 
