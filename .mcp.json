@@ -1,0 +1,36 @@
+{
+	"mcpServers": {
+		"echo-windows": {
+			"type": "stdio",
+			"command": "c:\\Users\\PraphulPrasantSingh\\.vscode\\extensions\\harieprasad.abap-mcp-2.0.0\\bin\\abap-mcp-windows.exe",
+			"args": [
+				"-ExecutionPolicy",
+				"Bypass",
+				"-File",
+				"C:\\workspace\\hello-genai/.vscode/mcp-echo.ps1"
+			],
+			"tools": [
+				"*"
+			]
+		},
+		"filesystem": {
+			"type": "stdio",
+			"command": "c:\\Users\\PraphulPrasantSingh\\.vscode\\extensions\\harieprasad.abap-mcp-2.0.0\\bin\\abap-mcp-windows.exe",
+			"args": [
+				"-y",
+				"@modelcontextprotocol/server-filesystem",
+				"C:\\workspace\\hello-genai"
+			],
+			"tools": [
+				"*"
+			]
+		},
+		"github": {
+			"type": "http",
+			"url": "https://api.githubcopilot.com/mcp/",
+			"tools": [
+				"*"
+			]
+		}
+	}
+}
