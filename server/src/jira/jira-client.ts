@@ -60,13 +60,19 @@ export class JiraRestClient {
     options: JiraRequestOptions,
     requestId: string,
   ): Promise<JiraResponse<T>> {
-    if (!apiPath.startsWith("/rest/api/3/") && !apiPath.startsWith("/rest/agile/1.0/")) {
+    if (!apiPath.startsWith("/rest/api/2/") && !apiPath.startsWith("/rest/api/3/") && !apiPath.startsWith("/rest/agile/1.0/")) {
       throw new JiraApiError("http", "The Jira request path is invalid.", requestId, null, false);
     }
 
+    // Jira Data Center instances expose REST API v2. Jira Cloud keeps the v2
+    // endpoints available as well, so use them for a common compatible surface.
+    const compatiblePath = apiPath
+      .replace("/rest/api/3/search/jql", "/rest/api/2/search")
+      .replace("/rest/api/3/", "/rest/api/2/");
+
     let response: Response;
     try {
-      response = await this.fetcher(`${this.baseUrl}${apiPath}`, {
+      response = await this.fetcher(`${this.baseUrl}${compatiblePath}`, {
         method: options.method ?? "GET",
         headers: {
           Accept: "application/json",
@@ -129,7 +135,7 @@ export class JiraRestClient {
     startAt = 0,
     maxResults = 100,
   ): Promise<JiraResponse<T>> {
-    return this.requestJson<T>("/rest/api/3/search/jql", {
+    return this.requestJson<T>("/rest/api/2/search", {
       method: "POST",
       body: { jql, fields, startAt, maxResults },
     }, requestId);
@@ -138,18 +144,21 @@ export class JiraRestClient {
   async searchAllIssues<T>(jql: string, fields: string[], requestId: string, pageSize = 100, onPage?: () => Promise<void>): Promise<{ issues: T[]; partial: boolean; warnings: string[]; responseStatus: number }> {
     const issues: T[] = [];
     const warnings: string[] = [];
-    let nextPageToken: string | undefined;
+    let startAt = 0;
     let responseStatus = 200;
     let isLast = false;
     while (!isLast) {
       try {
-        const page = await retryRequest(() => this.requestJson<JiraSearchPage<T>>("/rest/api/3/search/jql", { method: "POST", body: { jql, fields, maxResults: Math.min(100, Math.max(1, pageSize)), ...(nextPageToken ? { nextPageToken } : {}) } }, requestId));
+        // Jira REST v2 supports page sizes up to 1,000. Larger pages avoid
+        // hundreds of round trips for large project scopes while staying bounded.
+        const boundedPageSize = Math.min(1_000, Math.max(1, pageSize));
+        const page = await retryRequest(() => this.requestJson<JiraSearchPage<T>>("/rest/api/2/search", { method: "POST", body: { jql, fields, startAt, maxResults: boundedPageSize } }, requestId));
         const pageIssues = Array.isArray(page.data?.issues) ? page.data.issues : [];
         responseStatus = page.statusCode;
         issues.push(...pageIssues);
         await onPage?.();
-        isLast = page.data.isLast ?? !page.data.nextPageToken;
-        nextPageToken = page.data.nextPageToken;
+        startAt += pageIssues.length;
+        isLast = page.data.isLast ?? (page.data.total !== undefined ? startAt >= page.data.total : pageIssues.length < boundedPageSize);
         if (pageIssues.length === 0) break;
       } catch (error) {
         if (issues.length === 0) throw error;

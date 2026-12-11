@@ -11,7 +11,7 @@ export async function validateJiraConfiguration(configuration: ReportConfigurati
   const client = new JiraRestClient(configuration.jiraBaseUrl, credentials);
   const requestId = randomUUID();
   try {
-    await client.requestJson<unknown>("/rest/api/3/myself", {}, requestId);
+    await client.requestJson<unknown>("/rest/api/2/myself", {}, requestId);
     result.jiraConnectivity = "connected";
   } catch (error) {
     result.valid = false;
@@ -21,7 +21,7 @@ export async function validateJiraConfiguration(configuration: ReportConfigurati
   }
   try {
     const projectChecks = await mapWithConcurrency(configuration.jiraScope.projectKeys, 3, async (projectKey) => {
-      try { await client.requestJson(`/rest/api/3/project/${encodeURIComponent(projectKey)}`, {}, randomUUID()); return null; }
+      try { await client.requestJson(`/rest/api/2/project/${encodeURIComponent(projectKey)}`, {}, randomUUID()); return null; }
       catch { return { field: "jiraScope.projectKeys", code: "JIRA_PROJECT_INVALID", message: `Jira project ${projectKey} is not available to the configured account.` }; }
     });
     result.errors.push(...projectChecks.filter((error): error is NonNullable<typeof error> => error !== null));
@@ -30,7 +30,7 @@ export async function validateJiraConfiguration(configuration: ReportConfigurati
       catch { return { field: "jiraScope.boardIds", code: "JIRA_BOARD_INVALID", message: `Jira board ${boardId} is not available to the configured account.` }; }
     });
     result.errors.push(...boardChecks.filter((error): error is NonNullable<typeof error> => error !== null));
-    const fields = await client.requestJson<JiraField[]>("/rest/api/3/field", {}, randomUUID());
+    const fields = await client.requestJson<JiraField[]>("/rest/api/2/field", {}, randomUUID());
     const known = new Map(fields.data.map((field) => [field.id, field]));
     const mappings = Object.entries(configuration.sapFieldMappings);
     for (const [key, mapping] of mappings) {
@@ -41,7 +41,7 @@ export async function validateJiraConfiguration(configuration: ReportConfigurati
   } catch { result.warnings.push("Jira field metadata could not be checked; field IDs remain unverified."); }
   try {
     const jql = buildScopedJql(configuration);
-    await client.requestJson("/rest/api/3/search/jql", { method: "POST", body: { jql, fields: ["key"], maxResults: 1 } }, randomUUID());
+    await client.requestJson("/rest/api/2/search", { method: "POST", body: { jql, fields: ["key"], maxResults: 1 } }, randomUUID());
     result.jql = "valid";
   } catch (error) {
     result.jql = "invalid";

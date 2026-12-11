@@ -63,7 +63,10 @@ describe("Jira normalization", () => {
   it("maps Jira status boundaries, sprint references, and epic milestones", () => {
     expect(jiraStatusBoundaryFixtures.map((item) => mapJiraIssue(item, "https://jira.example.invalid").statusCategory)).toEqual(["To Do", "In Progress", "Done"]);
     expect(mapJiraSprint({ id: 17, name: "Sprint 17", state: "future", startDate: "2030-12-15" }, 4, "https://jira.example.invalid").sourceUrl).toContain("sprint=17");
-    expect(mapJiraEpic(jiraEpicMilestoneFixture, "https://jira.example.invalid")).toMatchObject({ sourceType: "jira-epic", sourceIdentifier: "SAP-EPIC-1", completionPercentage: 60 });
+    const mappedEpic = mapJiraEpic(jiraEpicMilestoneFixture, "https://jira.example.invalid");
+    expect(mappedEpic).toMatchObject({ sourceType: "jira-epic", sourceIdentifier: "SAP-EPIC-1", completionPercentage: 60 });
+    expect(mappedEpic.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(mapJiraEpic(jiraEpicMilestoneFixture, "https://jira.example.invalid").id).toBe(mappedEpic.id);
   });
   it("captures data-quality gaps, partial enrichment, and team workload filtering", () => {
     const normalized = normalizeJiraData({ rawIssues: [jiraIssuePageFixture.issues[0], missingJiraFieldsFixture], rawSprints: [], baseUrl: config.jiraBaseUrl, configuration: config, retrievedAt: new Date("2030-12-08T12:00:00Z"), optionalSourcesPartial: true });
